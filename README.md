@@ -1,0 +1,2 @@
+# ai_playground_app_for_android
+让任意ai agent通过http连接直接在手机上创建简单app
