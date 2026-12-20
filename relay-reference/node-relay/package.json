@@ -1,0 +1,16 @@
+{
+  "name": "ai-playground-relay-reference",
+  "version": "1.0.4",
+  "private": true,
+  "description": "Reference Agent-hosted relay for AI Playground relay protocol v1.0 (not a platform service)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

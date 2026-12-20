@@ -1,0 +1,23 @@
+.gradle/
+build/
+**/build/
+local.properties
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Never commit local secrets or generated relay keys.
+*.keystore
+*.jks
+*.p12
+*.pfx
+*signing.properties
+keystore.properties
+agentKey
+phoneKey
+long-key*
+
+# Reference relay dependencies installed locally with npm.
+relay-reference/node-relay/node_modules/

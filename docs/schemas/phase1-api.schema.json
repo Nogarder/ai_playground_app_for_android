@@ -1,0 +1,1476 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiplayground.local/schemas/phase1-api.schema.json",
+  "title": "AI Playground API Contract Schemas",
+  "description": "JSON Schema 2020-12 definitions for docs/API_CONTRACT.md (contract version 2.10.0).",
+  "$defs": {
+    "appId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,30}[a-z0-9]$",
+      "description": "Host-assigned DNS-label-safe application id (3-32 chars).",
+      "examples": [
+        "gravity-3f8k",
+        "level-7k2m"
+      ]
+    },
+    "relativePath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "pattern": "^(?!/)(?!(?:.*/)?\\.\\.?(?:/|$))(?!.*//)(?!.*\\\\)(?!.*[\\u0000-\\u001F\\u007F])[^/\\u0000-\\u001F\\u007F\\\\]+(?:/[^/\\u0000-\\u001F\\u007F\\\\]+)*$",
+      "description": "Non-empty app-relative POSIX path without leading/trailing slash, empty segments, dot segments, backslash, or ASCII controls. Byte-length and segment-length limits are enforced by the server.",
+      "examples": [
+        "index.html",
+        "src/app.js"
+      ]
+    },
+    "listPath": {
+      "type": "string",
+      "maxLength": 1024,
+      "description": "Empty string (app root) or a valid relativePath.",
+      "anyOf": [
+        {
+          "const": ""
+        },
+        {
+          "$ref": "#/$defs/relativePath"
+        }
+      ]
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Lowercase hex SHA-256 of a complete file.",
+      "examples": [
+        "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      ]
+    },
+    "expectedSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{64}$",
+      "description": "Expected SHA-256; case-insensitive, normalized to lowercase by the server."
+    },
+    "timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+      "description": "UTC ISO-8601 timestamp with second precision.",
+      "examples": [
+        "2026-12-18T05:00:00Z"
+      ]
+    },
+    "name32": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32,
+      "pattern": "^(?!.*[\\u0000-\\u001F\\u007F])\\S(?:.*\\S)?$",
+      "description": "Display name: 1-32 Unicode code points, no leading/trailing whitespace, no C0/C1 controls."
+    },
+    "createAppName": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!.*[\\u0000-\\u001F\\u007F]).*\\S.*$",
+      "description": "POST /apps request name. The server trims leading/trailing Unicode whitespace before applying the 1-32 code point name rule; at least one non-whitespace character is required."
+    },
+    "permissions": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "motion",
+          "haptics",
+          "network",
+          "camera",
+          "microphone",
+          "location"
+        ]
+      },
+      "default": [],
+      "description": "Capability declarations. microphone/location are available since contract 2.1.0; declaring them never grants the per-app consent or Android runtime permission they require."
+    },
+    "orientation": {
+      "enum": [
+        "any",
+        "portrait",
+        "landscape"
+      ],
+      "default": "any"
+    },
+    "manifestInput": {
+      "title": "Manifest (app.json input)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "id",
+        "name",
+        "entry",
+        "permissions"
+      ],
+      "properties": {
+        "schema": {
+          "const": 1
+        },
+        "id": {
+          "$ref": "#/$defs/appId"
+        },
+        "name": {
+          "$ref": "#/$defs/name32"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 160,
+          "description": "Optional short app description shown on the launcher card. Trimmed; blank becomes null."
+        },
+        "category": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 24,
+          "description": "Optional default category shown/filterable on the launcher. Trimmed; blank becomes null."
+        },
+        "tags": {
+          "type": "array",
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 24
+          },
+          "description": "Optional default tags for launcher display/filtering; trimmed, non-empty, unique, up to 8."
+        },
+        "icon": {
+          "type": "string",
+          "description": "Optional icon path; launcher falls back to a placeholder when missing/invalid."
+        },
+        "entry": {
+          "$ref": "#/$defs/relativePath"
+        },
+        "permissions": {
+          "$ref": "#/$defs/permissions"
+        },
+        "orientation": {
+          "$ref": "#/$defs/orientation"
+        },
+        "keepAwake": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "examples": [
+        {
+          "schema": 1,
+          "id": "gravity-3f8k",
+          "name": "重力沙盒",
+          "description": "拖拽方块体验重力与碰撞的 3D 物理小应用",
+          "category": "游戏",
+          "tags": [
+            "3D",
+            "物理"
+          ],
+          "icon": "icon.svg",
+          "entry": "index.html",
+          "permissions": [],
+          "orientation": "any",
+          "keepAwake": false
+        }
+      ]
+    },
+    "manifest": {
+      "title": "Effective manifest returned by app APIs",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "id",
+        "name",
+        "entry",
+        "permissions",
+        "orientation",
+        "keepAwake"
+      ],
+      "properties": {
+        "schema": {
+          "const": 1
+        },
+        "id": {
+          "$ref": "#/$defs/appId"
+        },
+        "name": {
+          "$ref": "#/$defs/name32"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "tags": {
+          "type": "array",
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 24
+          }
+        },
+        "icon": {
+          "type": "string"
+        },
+        "entry": {
+          "$ref": "#/$defs/relativePath"
+        },
+        "permissions": {
+          "$ref": "#/$defs/permissions"
+        },
+        "orientation": {
+          "$ref": "#/$defs/orientation"
+        },
+        "keepAwake": {
+          "type": "boolean"
+        }
+      },
+      "examples": [
+        {
+          "schema": 1,
+          "id": "gravity-3f8k",
+          "name": "重力沙盒",
+          "description": "拖拽方块体验重力与碰撞的 3D 物理小应用",
+          "category": "游戏",
+          "tags": [
+            "3D",
+            "物理"
+          ],
+          "icon": "icon.svg",
+          "entry": "index.html",
+          "permissions": [],
+          "orientation": "any",
+          "keepAwake": false
+        }
+      ]
+    },
+    "appSummary": {
+      "title": "App summary (GET /apps item)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "permissions",
+        "revision",
+        "sizeBytes",
+        "updatedAt"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/appId"
+        },
+        "name": {
+          "$ref": "#/$defs/name32"
+        },
+        "permissions": {
+          "$ref": "#/$defs/permissions"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "updatedAt": {
+          "$ref": "#/$defs/timestamp"
+        }
+      },
+      "examples": [
+        {
+          "id": "gravity-3f8k",
+          "name": "重力沙盒",
+          "permissions": [],
+          "revision": 4,
+          "sizeBytes": 18342,
+          "updatedAt": "2026-12-18T05:00:00Z"
+        }
+      ]
+    },
+    "appList": {
+      "title": "GET /apps response",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/appSummary"
+      }
+    },
+    "appDetail": {
+      "title": "POST /apps response or GET /apps/{appId}",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "appId",
+        "manifest",
+        "revision",
+        "sizeBytes",
+        "createdAt",
+        "updatedAt"
+      ],
+      "properties": {
+        "appId": {
+          "$ref": "#/$defs/appId"
+        },
+        "manifest": {
+          "$ref": "#/$defs/manifest"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "createdAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "updatedAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "creationPrompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000,
+          "description": "Prompt the Agent organized and supplied when creating this app (host metadata; not part of app.json; omitted when absent)."
+        }
+      },
+      "examples": [
+        {
+          "appId": "gravity-3f8k",
+          "manifest": {
+            "schema": 1,
+            "id": "gravity-3f8k",
+            "name": "重力沙盒",
+            "icon": "icon.svg",
+            "entry": "index.html",
+            "permissions": [],
+            "orientation": "any",
+            "keepAwake": false
+          },
+          "revision": 1,
+          "sizeBytes": 4712,
+          "createdAt": "2026-12-18T04:59:00Z",
+          "updatedAt": "2026-12-18T04:59:00Z",
+          "creationPrompt": "创建一个 3D 重力沙盒应用，可以拖拽方块体验重力与碰撞。"
+        }
+      ]
+    },
+    "createAppRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/createAppName"
+        },
+        "template": {
+          "enum": [
+            "blank",
+            "sensor",
+            "camera",
+            "physics-3d",
+            "audio"
+          ],
+          "default": "blank"
+        },
+        "creationPrompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000,
+          "description": "Prompt used to create this app; the Agent should organize and supply it on create_app. Trimmed; blank means absent."
+        }
+      },
+      "examples": [
+        {
+          "name": "重力沙盒",
+          "template": "physics-3d",
+          "creationPrompt": "创建一个 3D 重力沙盒应用，可以拖拽方块体验重力与碰撞。"
+        }
+      ]
+    },
+    "template": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "description",
+        "entry",
+        "permissions",
+        "category",
+        "tags",
+        "kind",
+        "readOnly",
+        "userVisible"
+      ],
+      "properties": {
+        "id": {
+          "enum": [
+            "blank",
+            "sensor",
+            "camera",
+            "physics-3d",
+            "audio"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string"
+        },
+        "entry": {
+          "$ref": "#/$defs/relativePath"
+        },
+        "permissions": {
+          "$ref": "#/$defs/permissions"
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "tags": {
+          "type": "array",
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 24
+          }
+        },
+        "kind": {
+          "const": "template"
+        },
+        "readOnly": {
+          "const": true
+        },
+        "userVisible": {
+          "const": false
+        }
+      }
+    },
+    "templatesResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "templates"
+      ],
+      "properties": {
+        "templates": {
+          "type": "array",
+          "minItems": 5,
+          "maxItems": 5,
+          "items": {
+            "$ref": "#/$defs/template"
+          }
+        }
+      },
+      "examples": [
+        {
+          "templates": [
+            {
+              "id": "blank",
+              "name": "空白应用",
+              "description": "空白页面与基础样式，适合从零开始。",
+              "entry": "index.html",
+              "permissions": []
+            },
+            {
+              "id": "sensor",
+              "name": "传感器",
+              "description": "运动传感器与触觉反馈示例。",
+              "entry": "index.html",
+              "permissions": [
+                "motion",
+                "haptics"
+              ]
+            },
+            {
+              "id": "camera",
+              "name": "相机",
+              "description": "相机预览与抓帧示例。",
+              "entry": "index.html",
+              "permissions": [
+                "camera"
+              ]
+            },
+            {
+              "id": "physics-3d",
+              "name": "3D 物理",
+              "description": "Three.js + Rapier3D 的实例化刚体、地面与固定步长示例。",
+              "entry": "index.html",
+              "permissions": []
+            },
+            {
+              "id": "audio",
+              "name": "音频",
+              "description": "Web Audio 交互与音效示例。",
+              "entry": "index.html",
+              "permissions": []
+            }
+          ]
+        }
+      ]
+    },
+    "fileEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "name",
+        "type",
+        "sizeBytes",
+        "modifiedAt"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/relativePath"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "enum": [
+            "file",
+            "directory"
+          ]
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "modifiedAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "file"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "sha256"
+            ],
+            "properties": {
+              "sha256": {
+                "$ref": "#/$defs/sha256"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "sizeBytes": {
+                "const": 0
+              },
+              "sha256": false
+            }
+          }
+        }
+      ],
+      "examples": [
+        {
+          "path": "src/app.js",
+          "name": "app.js",
+          "type": "file",
+          "sizeBytes": 1480,
+          "modifiedAt": "2026-12-18T05:00:00Z",
+          "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        },
+        {
+          "path": "src",
+          "name": "src",
+          "type": "directory",
+          "sizeBytes": 0,
+          "modifiedAt": "2026-12-18T05:00:00Z"
+        }
+      ]
+    },
+    "fileMetadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "name",
+        "type",
+        "sizeBytes",
+        "revision",
+        "modifiedAt"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/relativePath"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "enum": [
+            "file",
+            "directory"
+          ]
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "modifiedAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "file"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "sha256"
+            ],
+            "properties": {
+              "sha256": {
+                "$ref": "#/$defs/sha256"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "sizeBytes": {
+                "const": 0
+              },
+              "sha256": false
+            }
+          }
+        }
+      ],
+      "examples": [
+        {
+          "path": "src/app.js",
+          "name": "app.js",
+          "type": "file",
+          "sizeBytes": 1480,
+          "revision": 5,
+          "modifiedAt": "2026-12-18T05:01:00Z",
+          "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        }
+      ]
+    },
+    "fileListResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "appId",
+        "path",
+        "revision",
+        "entries"
+      ],
+      "properties": {
+        "appId": {
+          "$ref": "#/$defs/appId"
+        },
+        "path": {
+          "$ref": "#/$defs/listPath"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fileEntry"
+          }
+        }
+      }
+    },
+    "fileWriteRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "contentBase64"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/relativePath"
+        },
+        "contentBase64": {
+          "type": "string",
+          "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$"
+        },
+        "createParents": {
+          "type": "boolean",
+          "default": true
+        },
+        "expectedSha256": {
+          "$ref": "#/$defs/expectedSha256"
+        },
+        "expectedRevision": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "filePatchRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "oldText",
+        "newText"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/relativePath"
+        },
+        "oldText": {
+          "type": "string",
+          "minLength": 1
+        },
+        "newText": {
+          "type": "string"
+        },
+        "replaceAll": {
+          "type": "boolean",
+          "default": false
+        },
+        "expectedSha256": {
+          "$ref": "#/$defs/expectedSha256"
+        },
+        "expectedRevision": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "filePatchResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "name",
+        "type",
+        "sizeBytes",
+        "sha256",
+        "revision",
+        "modifiedAt",
+        "replacedCount"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/relativePath"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "const": "file"
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "modifiedAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "replacedCount": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "fileMkdirRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/relativePath"
+        },
+        "expectedRevision": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "fileMoveRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to"
+      ],
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/relativePath"
+        },
+        "to": {
+          "$ref": "#/$defs/relativePath"
+        },
+        "overwrite": {
+          "type": "boolean",
+          "default": false
+        },
+        "expectedSha256": {
+          "$ref": "#/$defs/expectedSha256"
+        },
+        "expectedRevision": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "fileCopyRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to"
+      ],
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/relativePath"
+        },
+        "to": {
+          "$ref": "#/$defs/relativePath"
+        },
+        "recursive": {
+          "type": "boolean",
+          "default": false
+        },
+        "overwrite": {
+          "type": "boolean",
+          "default": false
+        },
+        "expectedSha256": {
+          "$ref": "#/$defs/expectedSha256"
+        },
+        "expectedRevision": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "deleteFileResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "type",
+        "revision",
+        "deletedEntries"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/relativePath"
+        },
+        "type": {
+          "enum": [
+            "file",
+            "directory"
+          ]
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "deletedEntries": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "foregroundErrorDetails": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requiresForeground",
+        "userAction",
+        "retryable",
+        "maxRetries",
+        "retryAfterMs",
+        "waitedMs",
+        "waitForForegroundMs",
+        "settingForegroundWaitMs"
+      ],
+      "properties": {
+        "requiresForeground": {
+          "const": true
+        },
+        "userAction": {
+          "const": "bring_host_to_foreground"
+        },
+        "retryable": {
+          "const": true
+        },
+        "maxRetries": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "retryAfterMs": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 30000
+        },
+        "waitedMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "waitForForegroundMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30000
+        },
+        "settingForegroundWaitMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30000
+        }
+      },
+      "examples": [
+        {
+          "requiresForeground": true,
+          "userAction": "bring_host_to_foreground",
+          "retryable": true,
+          "maxRetries": 5,
+          "retryAfterMs": 5000,
+          "waitedMs": 15000,
+          "waitForForegroundMs": 15000,
+          "settingForegroundWaitMs": 15000
+        }
+      ]
+    },
+    "errorResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "code",
+            "message",
+            "hint"
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1
+            },
+            "hint": {
+              "type": "string",
+              "minLength": 1
+            },
+            "details": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "examples": [
+        {
+          "error": {
+            "code": "app_not_found",
+            "message": "App 'level-x' does not exist.",
+            "hint": "Call GET /api/v1/apps to list available app ids.",
+            "details": {
+              "appId": "level-x"
+            }
+          }
+        }
+      ]
+    },
+    "jsonSchemaSubset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "object",
+            "string",
+            "integer",
+            "number",
+            "boolean",
+            "array"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/jsonSchemaSubset"
+          }
+        },
+        "required": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "additionalProperties": {
+          "const": false
+        },
+        "items": {
+          "$ref": "#/$defs/jsonSchemaSubset"
+        },
+        "enum": {
+          "type": "array",
+          "minItems": 1
+        },
+        "default": {},
+        "minimum": {
+          "type": "number"
+        },
+        "maximum": {
+          "type": "number"
+        },
+        "minLength": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "maxLength": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pattern": {
+          "type": "string"
+        }
+      }
+    },
+    "toolResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "json",
+            "text",
+            "image"
+          ]
+        },
+        "mimeTypes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "variants": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "json",
+              "text",
+              "image"
+            ]
+          },
+          "description": "Present only when the response kind depends on actual content type; currently read_file."
+        }
+      }
+    },
+    "foregroundRetry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "maxRetries",
+        "retryAfterMs"
+      ],
+      "properties": {
+        "maxRetries": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "retryAfterMs": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 30000
+        }
+      }
+    },
+    "toolAnnotations": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requiresForeground": {
+          "const": true
+        },
+        "foregroundRetry": {
+          "$ref": "#/$defs/foregroundRetry"
+        },
+        "foregroundWaitMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30000
+        }
+      }
+    },
+    "toolParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/jsonSchemaSubset"
+          }
+        },
+        "query": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/jsonSchemaSubset"
+          }
+        },
+        "body": {
+          "$ref": "#/$defs/jsonSchemaSubset"
+        }
+      }
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "title",
+        "description",
+        "method",
+        "path",
+        "params",
+        "result"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,63}$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "method": {
+          "enum": [
+            "GET",
+            "POST",
+            "PUT",
+            "DELETE"
+          ]
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^/api/v1/"
+        },
+        "params": {
+          "$ref": "#/$defs/toolParams"
+        },
+        "result": {
+          "$ref": "#/$defs/toolResult"
+        },
+        "annotations": {
+          "$ref": "#/$defs/toolAnnotations"
+        }
+      }
+    },
+    "toolSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "specVersion",
+        "apiVersion",
+        "manualVersion",
+        "tools"
+      ],
+      "properties": {
+        "specVersion": {
+          "const": 4
+        },
+        "apiVersion": {
+          "const": "v1"
+        },
+        "manualVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/tool"
+          }
+        }
+      }
+    },
+    "snapshotInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "snapshotId",
+        "appId",
+        "reason",
+        "createdAt",
+        "revision",
+        "sizeBytes"
+      ],
+      "properties": {
+        "snapshotId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "appId": {
+          "$ref": "#/$defs/appId"
+        },
+        "reason": {
+          "enum": [
+            "auto",
+            "manual",
+            "pre_restore"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "snapshotListResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "appId",
+        "snapshots"
+      ],
+      "properties": {
+        "appId": {
+          "$ref": "#/$defs/appId"
+        },
+        "snapshots": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/snapshotInfo"
+          }
+        }
+      }
+    },
+    "createSnapshotRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string",
+          "maxLength": 80
+        }
+      }
+    },
+    "deleteAppResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "deleted",
+        "appId",
+        "trashId"
+      ],
+      "properties": {
+        "deleted": {
+          "const": true
+        },
+        "appId": {
+          "$ref": "#/$defs/appId"
+        },
+        "trashId": {
+          "type": "string",
+          "pattern": "^trash-[a-z0-9]+$"
+        }
+      }
+    },
+    "trashEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "trashId",
+        "appId",
+        "name",
+        "revision",
+        "deletedAt",
+        "expiresAt",
+        "sizeBytes"
+      ],
+      "properties": {
+        "trashId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "appId": {
+          "$ref": "#/$defs/appId"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "deletedAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "expiresAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "trashListResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "trash"
+      ],
+      "properties": {
+        "trash": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/trashEntry"
+          }
+        }
+      }
+    },
+    "clearDataResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cleared",
+        "appId"
+      ],
+      "properties": {
+        "cleared": {
+          "const": true
+        },
+        "appId": {
+          "$ref": "#/$defs/appId"
+        }
+      }
+    },
+    "fileSearchResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "appId",
+        "query",
+        "matches"
+      ],
+      "properties": {
+        "appId": {
+          "$ref": "#/$defs/appId"
+        },
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "matches": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/fileEntry"
+          }
+        }
+      }
+    }
+  }
+}

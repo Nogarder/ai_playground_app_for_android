@@ -1,0 +1,25 @@
+{
+  "libraries": [
+    {
+      "name": "three",
+      "version": "0.187.0",
+      "license": "MIT",
+      "licenseFile": "three/0.187.0/LICENSE",
+      "files": [
+        "three/0.187.0/three.module.js",
+        "three/0.187.0/three.core.js",
+        "three/0.187.0/LICENSE"
+      ]
+    },
+    {
+      "name": "rapier3d-compat",
+      "version": "0.21.0",
+      "license": "Apache-2.0",
+      "licenseFile": "rapier3d-compat/0.21.0/LICENSE",
+      "files": [
+        "rapier3d-compat/0.21.0/rapier.mjs",
+        "rapier3d-compat/0.21.0/LICENSE"
+      ]
+    }
+  ]
+}

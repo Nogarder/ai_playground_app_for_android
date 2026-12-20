@@ -1,0 +1,53 @@
+html,
+body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #000000;
+}
+
+#gl {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+#tag {
+    position: fixed;
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: #ffb300;
+    color: #101010;
+    font: 700 14px/1.2 sans-serif;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+    z-index: 5;
+}
+
+#camera-wrap {
+    position: fixed;
+    right: 16px;
+    bottom: 48px;
+    width: 150px;
+    height: 190px;
+    box-sizing: border-box;
+    overflow: hidden;
+    border: 3px solid #ffffff;
+    border-radius: 14px;
+    background: #000000;
+    z-index: 6;
+}
+
+#camera {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    background: #000000;
+}

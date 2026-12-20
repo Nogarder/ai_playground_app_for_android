@@ -1,0 +1,12 @@
+AI Playground
+Copyright 2026 AI Playground contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes third-party software and libraries developed by other
+projects and individuals. Their names, copyright notices and licenses are
+summarized in THIRD_PARTY_NOTICES.md; offline browser libraries also retain
+their original LICENSE files under app/src/main/assets/.
+
+AI Playground is an independent project and is not affiliated with or endorsed
+by any third-party platform, cloud provider, or AI Agent vendor.
